@@ -200,22 +200,22 @@ curl -s -X POST http://127.0.0.1:8080/api/runs/1/cancel
 
 查询类接口的 `platform` 省略行为分两类，务必区分：`/api/runs/current`、`/api/system/*` 的 status / self-check / probe-login / open-login / platform / counters 省略时落 `chat-job.active-platform`；`/api/runs`（列表）、`/api/jobs`、`/api/watcher/unread-tasks` 省略时**返回全部平台**，不做筛选。
 
-**实机响应片段**（2026-10-30 00:02 采集，V12 之前、单平台时期，保留作历史对照）：
+**接口响应片段**（真实取值已替换为示例值；V12 之前、单平台时期，保留作历史对照）：
 
 ```json
 // GET /api/system/status
 {"driverAvailable":true,"browserChannel":"msedge","browserResolved":true,
  "browserReady":true,"running":false,"deliveredToday":0,"evaluatedToday":0,
- "dictionaryTotal":579,"serverTime":"2026-10-30 00:02:59"}
+ "dictionaryTotal":579,"serverTime":"<示例时间>"}
 
 // GET /api/runs/current（当时确有一条挂起任务）
 {"run":{"id":21,"status":"WAITING_DUTY","mode":"NORMAL",
-       "message":"当前 23:49 不在值守时段 09:00–19:00 内，已挂起等待；明天 09:00 之后才会真正执行"},
- "running":false,"duty":{"window":"09:00–19:00","open":false,"opensInMinutes":536},
- "combinations":[{"city":"北京","keyword":"java","status":"PENDING"}]}
+       "message":"当前 <示例时间> 不在值守时段 <示例时段> 内，已挂起等待；下一个窗口才会真正执行"},
+ "running":false,"duty":{"window":"<示例时段>","open":false,"opensInMinutes":536},
+ "combinations":[{"city":"<示例城市>","keyword":"<示例关键词>","status":"PENDING"}]}
 ```
 
-> 上面这条也说明：**值守时段是库里的配置，不一定是出厂默认值**。本机当前配的是 `09:00–19:00`，默认值是 `09:00–22:00`。
+> 上面这条也说明：**值守时段是库里的配置，不一定是出厂默认值**。示例里配的时段与默认值 `09:00–22:00` 不同。
 > 当前版本的差异：`/api/runs/current` 返回体顶层多了 `platform`；挂起文案改为「已到值守结束时间（…），停止操作页面；…值守期没有结束，不需要重新启动」，`currentAction` 落「已挂起，等 … 的下一个窗口」（`RunService.park()`）；待命事件是 `run.standby`，通知标题「扫描已结束，值守继续」，且通知标题带平台名。
 
 ## 分发包构成

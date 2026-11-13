@@ -28,7 +28,7 @@ public final class ZhaopinRecord {
     /**
      * 右侧详情面板的一次快照（字段就是面板上肉眼可见的那几段文字，未做语义加工）。
      *
-     * @param number     从详情链接里抠出来的岗位编号，形如 {@code CCL1260832240J40831666816}
+     * @param number     从详情链接里抠出来的岗位编号，形如 {@code CCL000000000J00000000001}
      * @param detailUrl  详情链接原文（带 {@code srccode} 等跟踪参数）
      * @param tags       摘要区标签原文，如 {@code [福州·台江区, 3-5年, 学历不限, 兼职/临时, 招30人]}
      * @param hrActivity 发布者活跃度标签，如 {@code 今日回复19次}；平台不给时为空串
@@ -174,7 +174,7 @@ public final class ZhaopinRecord {
 
     // ---------------------------------------------------------------- 记录 → 中性模型
 
-    /** 平台内稳定编号，形如 {@code CC378471810J40886738807}。去重与复查都锚定它。 */
+    /** 平台内稳定编号，形如 {@code CC000000000J00000000001}。去重与复查都锚定它。 */
     public static String positionNumber(JsonNode record) {
         String number = text(record, "positionNumber");
         if (!number.isBlank()) {
@@ -231,7 +231,7 @@ public final class ZhaopinRecord {
     /**
      * 从详情页链接里抠出岗位编号。
      *
-     * <p>形如 {@code https://www.zhaopin.com/jobdetail/CCL1260832240J40831666816.htm?srccode=401901&…}：
+     * <p>形如 {@code https://www.zhaopin.com/jobdetail/CCL000000000J00000000001.htm?srccode=401901&…}：
      * 取最后一段路径、去掉 {@code .htm} 与查询串。
      */
     public static String numberFromDetailUrl(String url) {
@@ -329,7 +329,7 @@ public final class ZhaopinRecord {
         return "";
     }
 
-    /** 「人事管理 · 福建省卓正能源科技有限公司」→「人事管理」（公司名另有字段，不要重复塞进岗位头衔） */
+    /** 「人事管理 · 示例科技有限公司」→「人事管理」（公司名另有字段，不要重复塞进岗位头衔） */
     static String stripCompany(String hrTitle) {
         if (hrTitle == null || hrTitle.isBlank()) {
             return "";

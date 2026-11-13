@@ -786,7 +786,7 @@ public class BossAdapter implements PlatformAdapter {
                     if (!textFromNode) {
                         // 卡片消息没有 .text 节点，正文在卡片容器里。不回落就会把
                         // 「对方发来一张索要简历的卡片」读成空文本 —— 那是 2026-11-06 漏掉
-                        // 丘女士那条索要的直接原因（判定=UNMATCHED，理由=消息为空或是图片）。
+                        // 某条索要简历卡片被漏读的直接原因（判定=UNMATCHED，理由=消息为空或是图片）。
                         text = cardText(item);
                     }
                     // 系统消息＝「挂在 item-system 上、并且正文来自文本节点」的那一类

@@ -55,7 +55,7 @@ public final class ZhaopinSelectors {
     public static final String PANEL_PUBLISHER_NAME_TEXT = ".job-detail-publisher__name";
     /** 发布者的活跃度标签，形如「今日回复19次」；没有标签表示平台没给 */
     public static final String PANEL_PUBLISHER_ACTIVITY = ".job-detail-publisher__activity-tag";
-    /** 形如「人事管理 · 福建省卓正能源科技有限公司」 */
+    /** 形如「人事管理 · 示例科技有限公司」 */
     public static final String PANEL_PUBLISHER_JOB_TITLE = ".job-detail-publisher__job-title";
 
     // ---------------------------------------------------------------- 独立详情页

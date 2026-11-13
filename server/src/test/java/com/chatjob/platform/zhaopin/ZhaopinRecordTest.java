@@ -10,7 +10,8 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 列表数据解析的单测。夹具字段名与取值来自 2026-10-31 的真实页面（{@code positionList}）。
+ * 列表数据解析的单测。夹具字段名来自 2026-10-31 的真实页面（{@code positionList}），
+ * 其中能定位到具体岗位或人员的取值已替换为示例值。
  *
  * <p>这些用例守的是最容易静默出错的三件事：切 JSON 时被字符串里的花括号骗、翻页数据在
  * 另一层路径下、以及"已投递"标记读错导致重复骚扰 HR。
@@ -21,22 +22,22 @@ class ZhaopinRecordTest {
 
     private static final String RECORD = """
             {
-              "positionNumber": "CC378471810J40886738807",
+              "positionNumber": "CC000000000J00000000001",
               "name": "北京java工程师",
               "salary60": "1-1.5万",
               "education": "本科",
               "workingExp": "5-10年",
-              "companyName": "电信科学技术第五研究所有限公司",
+              "companyName": "示例科技有限公司",
               "companySize": "500-999人",
               "industryName": "通信/网络设备",
               "jobDescription": "负责公司ERP系统开发，功能迭代与性能优化。",
-              "positionUrl": "https://www.zhaopin.com/jobdetail/CC378471810J40886738807.htm",
+              "positionUrl": "https://www.zhaopin.com/jobdetail/CC000000000J00000000001.htm",
               "hasAppliedPosition": false,
               "workCity": "北京",
               "cityDistrict": "闽侯",
               "streetName": "上街",
               "jobDetailData": {
-                "staff": {"staffName": "陈女士", "hrJob": "hr", "activityLevel": ["今日回复50+次"]}
+                "staff": {"staffName": "某女士", "hrJob": "hr", "activityLevel": ["今日回复50+次"]}
               }
             }
             """;
@@ -59,7 +60,7 @@ class ZhaopinRecordTest {
         String script = "__INITIAL_STATE__=" + wrap("positionList", RECORD);
         List<JsonNode> list = ZhaopinRecord.parseInitialState(script, JSON);
         assertThat(list).hasSize(1);
-        assertThat(ZhaopinRecord.positionNumber(list.get(0))).isEqualTo("CC378471810J40886738807");
+        assertThat(ZhaopinRecord.positionNumber(list.get(0))).isEqualTo("CC000000000J00000000001");
     }
 
     @Test
@@ -76,16 +77,16 @@ class ZhaopinRecordTest {
     @Test
     void 记录转成中性模型时字段各就各位() throws Exception {
         JobDetail detail = ZhaopinRecord.toJobDetail(ZhaopinRecord.PanelView.empty(), JSON.readTree(RECORD));
-        assertThat(detail.platformJobId()).isEqualTo("CC378471810J40886738807");
+        assertThat(detail.platformJobId()).isEqualTo("CC000000000J00000000001");
         assertThat(detail.jobName()).isEqualTo("北京java工程师");
-        assertThat(detail.companyName()).isEqualTo("电信科学技术第五研究所有限公司");
+        assertThat(detail.companyName()).isEqualTo("示例科技有限公司");
         assertThat(detail.salary()).isEqualTo("1-1.5万");
         assertThat(detail.area()).isEqualTo("北京 闽侯 上街");
         assertThat(detail.experience()).isEqualTo("5-10年");
         assertThat(detail.degree()).isEqualTo("本科");
-        assertThat(detail.hrName()).isEqualTo("陈女士");
+        assertThat(detail.hrName()).isEqualTo("某女士");
         assertThat(detail.hrTitle()).isEqualTo("hr");
-        assertThat(detail.detailUrl()).contains("/jobdetail/CC378471810J40886738807.htm");
+        assertThat(detail.detailUrl()).contains("/jobdetail/CC000000000J00000000001.htm");
     }
 
     /**
@@ -155,18 +156,18 @@ class ZhaopinRecordTest {
     @Test
     void 编号缺失时从详情链接兜底解析() throws Exception {
         JsonNode record = JSON.readTree(RECORD.replace(
-                "\"positionNumber\": \"CC378471810J40886738807\",", ""));
-        assertThat(ZhaopinRecord.positionNumber(record)).isEqualTo("CC378471810J40886738807");
+                "\"positionNumber\": \"CC000000000J00000000001\",", ""));
+        assertThat(ZhaopinRecord.positionNumber(record)).isEqualTo("CC000000000J00000000001");
     }
 
     @Test
     void 面板详情链接里抠出岗位编号() {
         assertThat(ZhaopinRecord.numberFromDetailUrl(
-                "https://www.zhaopin.com/jobdetail/CCL1260832240J40831666816.htm?srccode=401901&data_identity=b43282fe"))
-                .isEqualTo("CCL1260832240J40831666816");
+                "https://www.zhaopin.com/jobdetail/CCL000000000J00000000001.htm?srccode=401901&data_identity=EXAMPLE"))
+                .isEqualTo("CCL000000000J00000000001");
         assertThat(ZhaopinRecord.numberFromDetailUrl(
-                "https://www.zhaopin.com/jobdetail/CC378471810J40886738807.htm"))
-                .isEqualTo("CC378471810J40886738807");
+                "https://www.zhaopin.com/jobdetail/CC000000000J00000000001.htm"))
+                .isEqualTo("CC000000000J00000000001");
         assertThat(ZhaopinRecord.numberFromDetailUrl("")).isEmpty();
         assertThat(ZhaopinRecord.numberFromDetailUrl(null)).isEmpty();
     }
@@ -178,28 +179,28 @@ class ZhaopinRecordTest {
     @Test
     void 没有列表记录时只靠面板也能组出完整模型() {
         ZhaopinRecord.PanelView panel = new ZhaopinRecord.PanelView(
-                "CCL1260832240J40831666816",
-                "https://www.zhaopin.com/jobdetail/CCL1260832240J40831666816.htm?srccode=401901",
+                "CCL000000000J00000000001",
+                "https://www.zhaopin.com/jobdetail/CCL000000000J00000000001.htm?srccode=401901",
                 "java开发工程师（兼职）",
                 "8000-15000元",
                 List.of("北京·台江区", "3-5年", "学历不限", "兼职/临时", "招30人"),
-                "福建省卓正能源科技有限公司",
+                "示例科技有限公司",
                 "/B轮 · 20-99人 · 产业互联网平台",
-                "黄紫金",
+                "某 HR",
                 "今日回复19次",
-                "人事管理 · 福建省卓正能源科技有限公司",
+                "人事管理 · 示例科技有限公司",
                 "立即投递",
                 "负责后端模块开发，熟悉 Spring Boot 与 MyBatis。",
                 "{}");
         JobDetail detail = ZhaopinRecord.toJobDetail(panel, null);
-        assertThat(detail.platformJobId()).isEqualTo("CCL1260832240J40831666816");
+        assertThat(detail.platformJobId()).isEqualTo("CCL000000000J00000000001");
         assertThat(detail.jobName()).isEqualTo("java开发工程师（兼职）");
-        assertThat(detail.companyName()).isEqualTo("福建省卓正能源科技有限公司");
+        assertThat(detail.companyName()).isEqualTo("示例科技有限公司");
         assertThat(detail.salary()).isEqualTo("8000-15000元");
         assertThat(detail.area()).isEqualTo("北京·台江区");
         assertThat(detail.experience()).isEqualTo("3-5年");
         assertThat(detail.degree()).isEqualTo("学历不限");
-        assertThat(detail.hrName()).isEqualTo("黄紫金");
+        assertThat(detail.hrName()).isEqualTo("某 HR");
         assertThat(detail.hrTitle()).isEqualTo("人事管理");
         assertThat(detail.activeRaw()).isEqualTo("今日回复19次");
         assertThat(detail.description()).contains("Spring Boot");
@@ -209,11 +210,11 @@ class ZhaopinRecordTest {
     @Test
     void 面板与列表冲突时面板优先() throws Exception {
         ZhaopinRecord.PanelView panel = new ZhaopinRecord.PanelView(
-                "CCL1260832240J40831666816", "https://www.zhaopin.com/jobdetail/CCL1260832240J40831666816.htm",
+                "CCL000000000J00000000001", "https://www.zhaopin.com/jobdetail/CCL000000000J00000000001.htm",
                 "面板上的岗位名", "9000-10000元", List.of("北京·鼓楼区", "1-3年", "本科"),
                 "面板上的公司", "", "李四", "今日活跃", "招聘专员", "继续沟通", "面板JD", "{}");
         JobDetail detail = ZhaopinRecord.toJobDetail(panel, JSON.readTree(RECORD));
-        assertThat(detail.platformJobId()).isEqualTo("CCL1260832240J40831666816");
+        assertThat(detail.platformJobId()).isEqualTo("CCL000000000J00000000001");
         assertThat(detail.jobName()).isEqualTo("面板上的岗位名");
         assertThat(detail.companyName()).isEqualTo("面板上的公司");
         assertThat(detail.area()).isEqualTo("北京·鼓楼区");
