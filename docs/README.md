@@ -42,7 +42,8 @@
 | 自动接受工作地点 | 每平台一份、默认关的开关（V21，ADR-0020）。值守对有红点的会话扫整个消息区，认出「您是否接受此工作地点?」卡片后检查「可以接受」可点再点一下，成败一律看按钮是否不再可点；点完不补话，卡片是最后一条时跳过整个回复流程。实测点过之后两个按钮都加 `disabled` 类、平台代发一条我方文字消息，所以卡片不再是最后一条，对方后续消息照常回复；已灰卡片不再算「待接受」。智联暂未实现，只留空实现 | `watcher/UnreadWatcher.java`、`platform/boss/BossAdapter.java`、`platform/boss/BossSelectors.java`、`store/ConfigStore.java` |
 | 可见的活动状态 | `current_action` / `last_activity_at` / `scan_day` 三列 + `staleAfterSeconds`：等待期间也写「在等什么」，前端据此区分「在等」与「无响应」 | `orchestrator/RunService.java`（`park()` / `act()`，均为私有）、`web/RunController.java`、`console/composables/useRunStatus.ts`、`console/composables/useActivity.ts` |
 | 自检与登录 | driver 指纹自检、登录态探测与扫码入口、数据清理 | `driver/SelfCheck.java`、`web/SystemController.java` |
-| 告警通知 | 企业微信群机器人，地址在「系统」页配置（控制台保存即生效；留空则回落 `chat-job.notify-config.wecom-webhook`）。三个类别开关：异常 / 进入待命 / 时段结束，默认全开，测试消息不受约束。同类消息默认 5 分钟合并一条，节流键含平台；页面上能看到「最近一次发送」的结果 | `notify/`（`NotifySettings`、`AlertCategory`、`WecomRobotNotifier`）、`web/ConfigController.java`、`web/SystemController.java` |
+| 告警通知 | 企业微信群机器人，地址在「系统」页配置（控制台保存即生效；留空则回落 `chat-job.notify-config.wecom-webhook`）。五个类别开关：异常 / 进入待命 / 时段结束 / 重点关注 / 面试邀约，默认全开，测试消息不受约束。同类消息默认 5 分钟合并一条，节流键含平台；重点关注与面试邀约不参与合并（合并会丢掉会话身份）；页面上能看到「最近一次发送」的结果 | `notify/`（`NotifySettings`、`AlertCategory`、`WecomRobotNotifier`）、`web/ConfigController.java`、`web/SystemController.java` |
+| 面试邀约告知 | HR 发来含「面试 / 面谈 / 约面」的消息时，系统不回复、不点接受或拒绝按钮，只发一条「面试邀约」告警（含会话标题、原文、时间与「系统未自动回复」说明），由本人在平台上处理。停手只作用于命中的那一条消息；演练只写日志；按消息 id 去重；写 `reply_log` 的 `SKIP_INTERVIEW` 挡住重复处理 | `watcher/InterviewInvite.java`、`watcher/UnreadWatcher.java`、`V22__interview_invite_notice.sql` |
 | 控制台 | 概览 / 任务 / 岗位 / 配置 / 系统 五页；概览按平台并排展示，其余页面单平台切换；任务页有 SSE 实时事件与运行日志。平台配置页把「平台启用 / 扫描 / 值守」三枚开关排成一组，只值守时扫描侧字段整组禁用并说明；概览卡标注「仅值守 / 仅扫描」，只值守平台的扫描侧计数显示 `—`。选中平台持久化优先级：URL `?platform=` → localStorage → 平台清单第一项 | `console/pages/`、`console/composables/usePlatform.ts`、`console/composables/useRunStream.ts`、`console/components/PlatformSwitch.vue` |
 | 凭据保护 | API Key、Cookie 与告警 webhook 密文落库（Windows 用 DPAPI，其他平台退化为 AES-GCM + 本地 key 文件），GET 接口只返回「是否已配置」 | `config/SecretCipher.java`、`web/ConfigController.java` |
 | 人类化交互层 | 点击 / 输入 / 滚动 / 站内跳转统一走一层，适配器不得直接调 `locator.click`、`fill`、`window.scrollBy`；参数在 `application.yaml` 的 `chat-job.humanize`，关掉即回到改造前写法。实现口径与代价见下文「人类化交互层（实现口径）」 | `driver/human/`（`Humanize`、`Humanizer`、`HumanMotion`、`HumanAim`、`HumanTiming`、`HumanScrollPlan`、`HumanBatchPacer`、`HumanCounters`、`HumanizeConfig`、`Pacing`、`Rng`、`FallbackListener`）、`platform/ListFirstEntry.java`、`driver/PlatformBrowser.humanize()` |
@@ -84,7 +85,7 @@
 |---|---|---|
 | Java | 21（本机实测 Temurin 21.0.12.1） | `server/pom.xml` |
 | Spring Boot | 3.5.16（Web + JDBC） | `server/pom.xml` |
-| 存储 | SQLite 3.45.1.0 + Flyway 迁移（`V1`–`V13`）+ MyBatis-Plus 3.5.9 | `server/pom.xml`、`server/src/main/resources/db/migration/` |
+| 存储 | SQLite 3.45.1.0 + Flyway 迁移（`V1`–`V22`）+ MyBatis-Plus 3.5.9 | `server/pom.xml`、`server/src/main/resources/db/migration/` |
 | 浏览器驱动 | playwright-java 1.62.0 的 Java 壳 + **patchright-core 1.62.1** 的 Node driver（反检测），版本必须同 minor | `scripts/install-patchright.mjs`、[`adr/0001-patchright-as-playwright-driver.md`](adr/0001-patchright-as-playwright-driver.md) |
 | 前端 | Nuxt 3（SPA 静态产物，`nuxt generate`），由 Spring Boot 托管，运行时不需要 Node | `console/package.json`、`console/nuxt.config.ts` |
 | 本机工具 | Maven 3.8.6、Node.js 22 + npm 10（driver 进程用本机 node）、Chrome 或 Edge（本机实测解析到 Edge） | 实机核对 |
@@ -258,6 +259,7 @@ curl -s -X POST http://127.0.0.1:8080/api/runs/1/cancel
 | 未读列表一轮扫描上限 | 100（可配，上限 500，截断会打 warn） | `platform_config.unread_scan_limit`（V6） |
 | 待命/值守巡检间隔 | 120 秒（钳制 30–600，实际 ±10% 抖动；它同时是「AI 回复最长延迟」与「页面刷新频率」） | `platform_config.watch_interval_seconds`（V12） |
 | 值守时段 | 09:00–22:00（起止相同 = 全天） | `duty_start_time` / `duty_end_time`（V4） |
+| 面试邀约告警 | 开（缺省按开，升级后不用配置就生效） | `notify_config.alert_interview`（V22，ADR-0021） |
 | 质量开关 | 开（AI 判定；关则用模板招呼语直接投） | `ai_config.quality_gate_enabled` |
 | 岗位质量判断（重点关注） | **关**（每平台各一份；关着时不调模型、不落库、不发提醒，已有的评估与人工接管照常） | `platform_config.job_quality_enabled`（V20） |
 | 值守 AI 回复 | **关** | `ai_config.ai_reply_enabled`（V5） |
@@ -304,7 +306,7 @@ mvn -B -f server/pom.xml test
 cd console && npm run build
 ```
 
-`server/src/test/java/` 下共 42 个测试类；全量 359 例通过（12 例按注解跳过，2026-11-03 实测）。`PlatformBrowserIsolationTest` 默认关闭，需手动加 `-Dchat-job.browser.verify=true` 才会启动真实浏览器。
+`server/src/test/java/` 下全量 515 例通过（12 例按注解跳过，2026-11-13 实测）。`PlatformBrowserIsolationTest` 默认关闭，需手动加 `-Dchat-job.browser.verify=true` 才会启动真实浏览器。
 
 | 脚本 | 用途 | 副作用 |
 |---|---|---|
@@ -344,6 +346,7 @@ cd console && npm run build
 | [`adr/0018-visualization-scope.md`](adr/0018-visualization-scope.md) | 可视化只做概览页里的 7 日走势：只读已有表、不引图表库、不算转化率（已实现，0.5.0） |
 | [`adr/0019-system-message-and-resume-once.md`](adr/0019-system-message-and-resume-once.md) | 系统消息不作为回复依据；卡片消息读出正文；简历同一会话只发一次（已实现，2026-11-06） |
 | [`adr/0020-work-location-accept-switch.md`](adr/0020-work-location-accept-switch.md) | 自动接受工作地点用平台开关而不是新增规则动作；Boss 已实现、智联留空实现（2026-11-09） |
+| [`adr/0021-interview-invite-alert.md`](adr/0021-interview-invite-alert.md) | 面试邀约作为第五类告警：识别到即停手、只通知本人，接受与否由人工处理；判据用关键词、按消息去重、不参与 5 分钟合并（已实现，2026-11-13） |
 | [`ui/0001-reply-rules.html`](ui/0001-reply-rules.html) | 回复规则界面草案（静态草案，不随代码更新） |
 | [`ui/0002-parallel-console.md`](ui/0002-parallel-console.md) | 多平台控制台界面规格（方案 B）：概览并排、其余页面切换、接口契约与实施顺序 |
 

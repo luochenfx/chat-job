@@ -859,7 +859,7 @@ public class ConfigStore {
     /**
      * 告警配置，<b>没有就落一行默认值</b>，与 {@link #aiConfig()} 同一口径。
      *
-     * <p>读它的有两类人：控制台（三个开关 + 「配没配」）与通知器（每次发送前取地址）。
+     * <p>读它的有两类人：控制台（五个开关 + 「配没配」）与通知器（每次发送前取地址）。
      * 两类都需要这一行存在，所以这里直接建，不像平台配置那样分「读写」和「只看一眼」两条路。
      */
     public NotifyConfigEntity notifyConfig() {
@@ -872,6 +872,7 @@ public class ConfigStore {
                     created.setAlertStandby(1);
                     created.setAlertDutyEnd(1);
                     created.setAlertHotJob(1);
+                    created.setAlertInterview(1);
                     created.setUpdatedAt(time.stamp());
                     log.info("已创建告警配置默认值");
                     return created;

@@ -55,6 +55,16 @@ class WecomRobotNotifierTest {
     }
 
     @Test
+    @DisplayName("面试邀约与重点关注不参与合并，未知类别仍参与")
+    void interviewInviteSkipsMerge() {
+        // ADR-0021：合并后只剩「此外还有 N 次」，会话身份就丢了
+        assertThat(WecomRobotNotifier.noMerge("interview-invite")).isTrue();
+        assertThat(WecomRobotNotifier.noMerge("hot-job")).isTrue();
+        assertThat(WecomRobotNotifier.noMerge("test")).isTrue();
+        assertThat(WecomRobotNotifier.noMerge("circuit")).isFalse();
+    }
+
+    @Test
     @DisplayName("类别开关关掉时整条不发，也不留下投递记录")
     void categoryOffSkipsQuietly() {
         NotifyTestDoubles.FakeConfigStore store = configStore();

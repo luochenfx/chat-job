@@ -103,6 +103,7 @@ public class NotifySettings {
             case STANDBY -> cfg.getAlertStandby();
             case DUTY_END -> cfg.getAlertDutyEnd();
             case HOT_JOB -> cfg.getAlertHotJob();
+            case INTERVIEW_INVITE -> cfg.getAlertInterview();
         };
         return flag == null || flag != 0;
     }

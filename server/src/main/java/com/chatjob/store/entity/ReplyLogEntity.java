@@ -26,6 +26,8 @@ public class ReplyLogEntity {
     public static final String ACTION_REPLY_RESUME = "REPLY_RESUME";
     /** 动作名：点下了工作地点确认卡片上的「可以接受」 */
     public static final String ACTION_ACCEPT_WORK_LOCATION = "ACCEPT_WORK_LOCATION";
+    /** 动作名：命中面试邀约，系统不回复、只通知本人（ADR-0021）。不进未命中列表与回复计数 */
+    public static final String ACTION_SKIP_INTERVIEW = "SKIP_INTERVIEW";
 
     @TableId(type = IdType.AUTO)
     private Long id;

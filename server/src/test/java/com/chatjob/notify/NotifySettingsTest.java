@@ -79,6 +79,23 @@ class NotifySettingsTest {
         assertThat(resolved.configured()).isFalse();
     }
 
+    /**
+     * 第五类开关（ADR-0021）。缺省按开：升级上来的行没有这一列时，
+     * 「漏发一条真告警」比「多一条没人认识的消息」严重。
+     */
+    @Test
+    @DisplayName("面试邀约开关单独生效，关掉不影响重点关注")
+    void interviewInviteSwitch() {
+        NotifyTestDoubles.FakeConfigStore store = configStore();
+        NotifySettings settings = new NotifySettings(store, cipher(null), props(""));
+
+        assertThat(settings.alertEnabled(AlertCategory.INTERVIEW_INVITE)).isTrue();
+
+        store.entity.setAlertInterview(0);
+        assertThat(settings.alertEnabled(AlertCategory.INTERVIEW_INVITE)).isFalse();
+        assertThat(settings.alertEnabled(AlertCategory.HOT_JOB)).isTrue();
+    }
+
     @Test
     @DisplayName("节流窗口：未配置 yaml 或写成 0 都按 300 秒，其余原样")
     void throttleWindow() {

@@ -136,15 +136,18 @@
       </div>
 
       <!--
-        「告警通知」而不是「消息通知」：这里发的是系统自己的事（没跑起来、登录失效、
-        进入待命、时段结束），与值守时要处理的 HR 消息是两件事。旧名字会让人以为
-        「HR 发来消息时会提醒我」，而那个功能并没有做（CONTEXT.md「告警」词条）。
+        仍叫「告警通知」而不是「消息通知」：这五类都由同一个通道发出、共用同一组开关。
+        前三类说的是系统自己的事（没跑起来、登录失效、进入待命、时段结束），
+        后两类说的是值守里需要本人接手的会话（重点关注、面试邀约）。
+        区别在开关，不在渠道（CONTEXT.md「告警」词条、ADR-0021）。
       -->
       <div class="card">
         <h2>告警通知</h2>
         <p class="hint">
           通过企业微信群机器人发到手机。没配置时告警只写运行日志，手机上收不到。
-          同类消息 {{ throttleText }}内合并成一条，正文里会写明是哪个平台
+          同类消息 {{ throttleText }}内合并成一条，重点关注和面试邀约不参与合并。
+          面试邀约只覆盖当轮读到、且带「面试 / 面谈 / 约面」字样的消息；已经读过的会话、
+          被一轮上限截断的会话、以及读不出文字的卡片都收不到提醒
         </p>
 
         <div class="notify-status">
@@ -168,7 +171,7 @@
           </div>
         </div>
 
-        <!-- 四组开关：异常要人处理，其余三类都是「有新情况了」，能单独关掉才不会
+        <!-- 五组开关：异常要人处理，面试邀约要人自己拿主意，其余三类都是「有新情况了」，能单独关掉才不会
              逼着人把整个告警静音（关了就等于出事也没人知道） -->
         <div class="switches">
           <label class="switch" title="任务没跑起来或跑挂了：驱动不可用、自检未通过、登录失效、熔断、异常终止">
@@ -186,6 +189,10 @@
           <label class="switch" title="某段会话的岗位质量过了分数线。同一条会话只提醒一次">
             <input v-model="notifyForm.alertHotJob" type="checkbox" />
             <span>重点关注<b>{{ notifyForm.alertHotJob ? '开' : '关' }}</b></span>
+          </label>
+          <label class="switch" title="HR 发来面试约定。系统只通知、不回复，接受与否由本人处理">
+            <input v-model="notifyForm.alertInterview" type="checkbox" />
+            <span>面试邀约<b>{{ notifyForm.alertInterview ? '开' : '关' }}</b></span>
           </label>
         </div>
 
@@ -293,6 +300,7 @@ const notify = ref<any>({
   alertStandby: true,
   alertDutyEnd: true,
   alertHotJob: true,
+  alertInterview: true,
   throttleWindowSeconds: 300,
   lastDelivery: null
 })
@@ -301,7 +309,8 @@ const notifyForm = reactive({
   alertAbnormal: true,
   alertStandby: true,
   alertDutyEnd: true,
-  alertHotJob: true
+  alertHotJob: true,
+  alertInterview: true
 })
 
 /** 框里有内容＝有没保存的地址。测试按钮此时发的是旧地址，必须挡住 */
@@ -313,7 +322,8 @@ const notifyDirty = computed(
     notifyForm.alertAbnormal !== notify.value.alertAbnormal ||
     notifyForm.alertStandby !== notify.value.alertStandby ||
     notifyForm.alertDutyEnd !== notify.value.alertDutyEnd ||
-    notifyForm.alertHotJob !== notify.value.alertHotJob
+    notifyForm.alertHotJob !== notify.value.alertHotJob ||
+    notifyForm.alertInterview !== notify.value.alertInterview
 )
 
 const statusLabel = computed(() => {
@@ -379,7 +389,8 @@ function applyNotify(n: any) {
   notifyForm.alertAbnormal = n?.alertAbnormal !== false
   notifyForm.alertStandby = n?.alertStandby !== false
   notifyForm.alertDutyEnd = n?.alertDutyEnd !== false
-  notifyForm.alertHotJob = n?.alertWatch !== false
+  notifyForm.alertHotJob = n?.alertHotJob !== false
+  notifyForm.alertInterview = n?.alertInterview !== false
   notifyForm.webhook = ''
 }
 
@@ -426,7 +437,8 @@ async function saveNotify() {
       alertAbnormal: notifyForm.alertAbnormal,
       alertStandby: notifyForm.alertStandby,
       alertDutyEnd: notifyForm.alertDutyEnd,
-      alertHotJob: notifyForm.alertHotJob
+      alertHotJob: notifyForm.alertHotJob,
+      alertInterview: notifyForm.alertInterview
     }
     // 留空＝不修改：不把空串发上去，接口那边也按同样口径处理
     const webhook = notifyForm.webhook.trim()

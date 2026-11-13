@@ -87,8 +87,10 @@ public class WecomRobotNotifier implements Notifier {
     private String mergeOrThrottle(String kind, String platform) {
         // 这两类不参与合并。test 是用户自己点的，写死了「一次点击一条」；
         // hot-job 是一个岗位一条，「此外还有 N 次同类事件被合并」会把岗位身份丢掉 ——
-        // 用户看到的是「发现 A 岗位」，而 B 岗位只变成了一个数字
-        if ("test".equals(kind) || AlertCategory.ofKind(kind) == AlertCategory.HOT_JOB) {
+        // 用户看到的是「发现 A 岗位」，而 B 岗位只变成了一个数字。
+        // interview-invite 同理：合并后只剩「此外还有 N 次」，会话身份就丢了，
+        // 而这类消息恰恰要本人认出是哪个 HR、说了什么（ADR-0021）
+        if (noMerge(kind)) {
             return "";
         }
         String throttleKey = throttleKeyOf(kind, platform);
@@ -120,6 +122,16 @@ public class WecomRobotNotifier implements Notifier {
      * 节流键带平台：否则 BOSS 熔断之后 5 分钟内智联熔断会被合并掉，
      * 而两条告警说的是两条流水线，合并等于隐瞒了一条。
      */
+    /**
+     * 这几类不参与 5 分钟合并：合并会把「谁、说了什么」压成「此外还有 N 次」一个数字。
+     * 单独留成纯函数，好让新增类别时「有没有登记」能被单测钉住（ADR-0021）。
+     */
+    static boolean noMerge(String kind) {
+        return "test".equals(kind)
+                || AlertCategory.ofKind(kind) == AlertCategory.HOT_JOB
+                || AlertCategory.ofKind(kind) == AlertCategory.INTERVIEW_INVITE;
+    }
+
     static String throttleKeyOf(String kind, String platform) {
         return platform == null || platform.isBlank() ? kind : kind + "|" + platform;
     }

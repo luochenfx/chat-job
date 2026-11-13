@@ -55,6 +55,55 @@ class UnreadWatcherTest {
     // ------------------------------------------------------------------ 用例
 
     @Test
+    void 打开态命中面试邀约时不回复只通知并留痕() {
+        Fixture f = new Fixture(true);
+        f.adapter.messages = List.of(new ChatMessage("mid-1", "周五上午方便来面试吗", false, false));
+        f.adapter.unread.add(UnreadThread.of("张三", "张三", "周五上午方便来面试吗", 1));
+
+        UnreadWatcher.SweepResult r = f.watcher.sweep(f.adapter, PLATFORM, false, false, f.runLog);
+
+        assertThat(f.adapter.sendCalls).isEmpty();
+        assertThat(f.replier.inputs).isEmpty();
+        assertThat(f.invite.calls).isEqualTo(1);
+        assertThat(f.replyStore.logs).hasSize(1);
+        assertThat(f.replyStore.logs.get(0).getAction()).isEqualTo(InterviewInvite.ACTION);
+        assertThat(f.mapper.rows.get(0).getStatus()).isEqualTo(UnreadTaskStore.Status.DONE.name());
+        assertThat(f.mapper.rows.get(0).getLastAction()).isEqualTo(InterviewInvite.ACTION);
+        assertThat(r.replied()).isZero();
+    }
+
+    @Test
+    void 关闭态命中面试邀约时不回复只通知并留痕() {
+        Fixture f = new Fixture(false);
+        f.adapter.messages = List.of(new ChatMessage("mid-1", "周五上午方便来面试吗", false, false));
+        f.adapter.unread.add(UnreadThread.of("张三", "张三", "周五上午方便来面试吗", 1));
+
+        f.watcher.sweep(f.adapter, PLATFORM, false, false, f.runLog);
+
+        assertThat(f.adapter.sendCalls).isEmpty();
+        assertThat(f.invite.calls).isEqualTo(1);
+        assertThat(f.replyStore.logs).hasSize(1);
+        assertThat(f.replyStore.logs.get(0).getAction()).isEqualTo(InterviewInvite.ACTION);
+        // 关闭态没有任务表，留痕只进 reply_log
+        assertThat(f.mapper.rows).isEmpty();
+    }
+
+    @Test
+    void 演练态命中面试邀约只写日志不落库不通知() {
+        Fixture f = new Fixture(true);
+        f.adapter.messages = List.of(new ChatMessage("mid-1", "周五上午方便来面试吗", false, false));
+        f.adapter.unread.add(UnreadThread.of("张三", "张三", "周五上午方便来面试吗", 1));
+
+        f.watcher.sweep(f.adapter, PLATFORM, false, true, f.runLog);
+
+        assertThat(f.adapter.sendCalls).isEmpty();
+        assertThat(f.invite.calls).isZero();
+        assertThat(f.replyStore.logs).isEmpty();
+        assertThat(f.mapper.rows).isEmpty();
+        assertThat(f.runLog.messages()).anyMatch(s -> s.contains("本会停手"));
+    }
+
+    @Test
     void 关闭态不碰任务表也不落任务() {
         Fixture f = new Fixture(false);
         f.adapter.unread.add(UnreadThread.of("张三", "张三", "你还在看机会吗", 1));
@@ -907,6 +956,7 @@ class UnreadWatcherTest {
         final FakeConfig config;
         final FakeReplier replier = new FakeReplier();
         final FakeAssessor assessor = new FakeAssessor();
+        final FakeInvite invite = new FakeInvite();
         final UnreadTaskStore taskStore;
         final UnreadWatcher watcher;
         final RecordingRunLog runLog = new RecordingRunLog();
@@ -915,11 +965,28 @@ class UnreadWatcherTest {
             this.config = new FakeConfig(aiReplyEnabled);
             this.mapper.events = adapter.events;
             this.taskStore = new UnreadTaskStore(mapper, TIME);
-            this.watcher = new UnreadWatcher(replyStore, taskStore, config, replier, assessor);
+            this.watcher = new UnreadWatcher(replyStore, taskStore, config, replier, assessor, invite);
         }
     }
 
     // ------------------------------------------------------------------ fakes
+
+    /** 面试邀约通知的假件：只记调用次数，不打网络也不碰数据库（ADR-0021）。 */
+    private static class FakeInvite extends InterviewInvite {
+        int calls;
+        boolean claimed = true;
+
+        FakeInvite() {
+            super(null, null, null, null);
+        }
+
+        @Override
+        public boolean notifyOnce(String platform, String threadTitle, ChatMessage last,
+                                  Long conversationId, RunLog runLog) {
+            calls++;
+            return claimed;
+        }
+    }
 
     /** 只覆盖 UnreadWatcher 用到的那几个方法；mapper 传 null 不影响（不会走到）。 */
     private static class FakeConfig extends ConfigStore {

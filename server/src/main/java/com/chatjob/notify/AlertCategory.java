@@ -4,7 +4,7 @@ package com.chatjob.notify;
  * 告警类别（CONTEXT.md「告警类别」）。
  *
  * <p>分组依据是「要本人做什么」，不是「事件发生在线路的哪一段」：
- * 异常要人立刻处理，其余三类只要知道就好。它们能单独关掉，才不会逼着人把整个告警静音。
+ * 异常要人立刻处理，面试邀约要人自己拿主意，其余三类只要知道就好。它们能单独关掉，才不会逼着人把整个告警静音。
  */
 public enum AlertCategory {
 
@@ -23,7 +23,10 @@ public enum AlertCategory {
      * <p>与前三类并列而不是并进异常：前三类说的都是「系统怎么样了」，这一类说的是
      * 「有个机会」，要人做的事也不同（不是修，是去聊）。混进异常会让那个开关失去意义。
      */
-    HOT_JOB("重点关注");
+    HOT_JOB("重点关注"),
+
+    /** HR 提出面试约定：系统只告知本人，不回复、不代点接受（ADR-0021） */
+    INTERVIEW_INVITE("面试邀约");
 
     private final String label;
 
@@ -50,6 +53,7 @@ public enum AlertCategory {
             case "standby" -> STANDBY;
             case "duty-end" -> DUTY_END;
             case "hot-job" -> HOT_JOB;
+            case "interview-invite" -> INTERVIEW_INVITE;
             default -> ABNORMAL;
         };
     }

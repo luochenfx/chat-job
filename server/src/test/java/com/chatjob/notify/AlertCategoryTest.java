@@ -35,6 +35,16 @@ class AlertCategoryTest {
         assertThat(AlertCategory.ofKind("hot-job")).isEqualTo(AlertCategory.HOT_JOB);
     }
 
+    /**
+     * 第五类「面试邀约」（ADR-0021）。不登记的话会落回「异常」，进而参与 5 分钟合并：
+     * 聊天一多，两条不同 HR 的邀约会被并成一条，正文只剩「此外还有 N 次」。
+     */
+    @Test
+    @DisplayName("面试邀约是独立类别，不落到异常")
+    void interviewInviteHasOwnCategory() {
+        assertThat(AlertCategory.ofKind("interview-invite")).isEqualTo(AlertCategory.INTERVIEW_INVITE);
+    }
+
     @Test
     @DisplayName("测试消息不受任何开关约束")
     void testHasNoCategory() {

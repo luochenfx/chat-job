@@ -60,14 +60,17 @@ public class UnreadWatcher {
     private final ConfigStore configStore;
     private final AiReplier aiReplier;
     private final QualityAssessor qualityAssessor;
+    private final InterviewInvite interviewInvite;
 
     public UnreadWatcher(ReplyStore replyStore, UnreadTaskStore taskStore, ConfigStore configStore,
-                         AiReplier aiReplier, QualityAssessor qualityAssessor) {
+                         AiReplier aiReplier, QualityAssessor qualityAssessor,
+                         InterviewInvite interviewInvite) {
         this.replyStore = replyStore;
         this.taskStore = taskStore;
         this.configStore = configStore;
         this.aiReplier = aiReplier;
         this.qualityAssessor = qualityAssessor;
+        this.interviewInvite = interviewInvite;
     }
 
     /**
@@ -207,6 +210,12 @@ public class UnreadWatcher {
                         continue;
                     }
                     ChatMessage last = messages.get(messages.size() - 1);
+                    if (InterviewInvite.matches(last)) {
+                        // 演练只把「本会停手」说出来：不写库、不发通知（ADR-0021）
+                        runLog.info("演练：本会停手并通知本人处理面试邀约（不发消息、不落库）| 会话="
+                                + thread.title() + " | mid=" + last.id());
+                        continue;
+                    }
                     // 演练不能点按钮，靠读消息时标出的卡片类型把「本来会做什么」说清楚。
                     // 真实路径以页面读回为准，这里只是预演，不新增任何外发调用。
                     if (acceptWorkLocation && messages.stream().anyMatch(ChatMessage::workLocationCard)) {
@@ -330,6 +339,16 @@ public class UnreadWatcher {
                     ChatMessage last = messages.get(messages.size() - 1);
                     boolean duplicate = replyStore.wasProcessed(conversation.getId(), last.id());
                     boolean throttled = replyStore.inCooldown(conversation);
+                    if (InterviewInvite.matches(last) && !duplicate) {
+                        // 关闭态没有任务表：留痕写进 reply_log，挡住下一轮重复处理（ADR-0021）
+                        interviewInvite.notifyOnce(platform, thread.title(), last,
+                                conversation.getId(), runLog);
+                        logAction(conversation.getId(), last, InterviewInvite.ACTION, null, null, null,
+                                null, null, "命中面试邀约，系统不回复，交由本人处理");
+                        runLog.info("跳过（面试邀约，系统不回复）| 会话=" + thread.title()
+                                + " | mid=" + last.id());
+                        continue;
+                    }
                     ReplyRuleEngine.Decision decision = engine.decide(
                             last.text(), last.fromSelf(), last.system(), duplicate, throttled);
 
@@ -500,7 +519,7 @@ public class UnreadWatcher {
                 }
                 UnreadThread thread = UnreadThread.retry(
                         task.getPlatformConversationId(), task.getLastMessageDigest());
-                tally(round, process(adapter, engine, thread, task, collectMetrics, acceptWorkLocation,
+                tally(round, process(platform, adapter, engine, thread, task, collectMetrics, acceptWorkLocation,
                         guard, budget, qualityBudget, round, runLog));
             }
 
@@ -532,7 +551,7 @@ public class UnreadWatcher {
                                 + thread.title());
                         continue;
                     }
-                    tally(round, process(adapter, engine, thread, task, collectMetrics, acceptWorkLocation,
+                    tally(round, process(platform, adapter, engine, thread, task, collectMetrics, acceptWorkLocation,
                             guard, budget, qualityBudget, round, runLog));
                 } catch (Exception e) {
                     runLog.warn("处理会话 " + thread.title() + " 失败: " + e.getMessage());
@@ -582,7 +601,7 @@ public class UnreadWatcher {
      * 不这么做的话，命中「简历」「薪资」的那些会话回的全是同一句 —— 那正是本 spec 要解决的问题。
      * 模板只在 AI 技术性失败时使用：它是人工审核过的，比「不回」安全。
      */
-    private Outcome process(PlatformAdapter adapter, ReplyRuleEngine engine, UnreadThread thread,
+    private Outcome process(String platform, PlatformAdapter adapter, ReplyRuleEngine engine, UnreadThread thread,
                             UnreadTaskEntity task, boolean collectMetrics, boolean acceptWorkLocation,
                             ReplyGuard.GuardOptions guard, AiBudget budget,
                             QualityAssessor.Budget qualityBudget, UnreadSweep round, RunLog runLog) {
@@ -635,6 +654,18 @@ public class UnreadWatcher {
             taskStore.markDone(task, last.id(), ReplyRuleEngine.Action.SKIP_DUPLICATE.name(), null,
                     "消息 " + last.id() + " 上一轮已处理过");
             runLog.info("跳过（这条消息已处理过）| 会话=" + thread.title() + " | mid=" + last.id());
+            return Outcome.SKIPPED;
+        }
+        if (InterviewInvite.matches(last)) {
+            // ADR-0021：接受面试只能由本人决定。命中的消息不进规则、不调 AI、不发文字。
+            // 留痕必须写：wasProcessed 按 conversation_id + platform_message_id 查 reply_log，
+            // 不写的话重试任务会把同一条消息再处理一遍。
+            interviewInvite.notifyOnce(platform, thread.title(), last, conversationId, runLog);
+            logAction(conversationId, last, InterviewInvite.ACTION, null, null, null,
+                    null, null, "命中面试邀约，系统不回复，交由本人处理");
+            taskStore.markDone(task, last.id(), InterviewInvite.ACTION, null,
+                    "命中面试邀约，系统不回复，交由本人处理");
+            runLog.info("跳过（面试邀约，系统不回复）| 会话=" + thread.title() + " | mid=" + last.id());
             return Outcome.SKIPPED;
         }
         // 放在冷却判断之前：点卡片是应答 HR 发来的那张卡，不是「再回一句话」，

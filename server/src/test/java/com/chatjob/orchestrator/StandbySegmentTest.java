@@ -237,7 +237,7 @@ class StandbySegmentTest {
         int sweeps;
 
         RecordingWatcher() {
-            super(null, null, null, null, null);
+            super(null, null, null, null, null, null);
         }
 
         @Override

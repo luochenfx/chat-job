@@ -302,7 +302,8 @@ public class ConfigController {
     // ---------------------------------------------------------------- 告警配置
 
     public record NotifyConfigBody(String webhook, Boolean alertAbnormal,
-                                   Boolean alertStandby, Boolean alertDutyEnd, Boolean alertHotJob) {
+                                   Boolean alertStandby, Boolean alertDutyEnd, Boolean alertHotJob,
+                                   Boolean alertInterview) {
     }
 
     /**
@@ -318,12 +319,14 @@ public class ConfigController {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("configured", resolved.configured());
         out.put("source", resolved.source().name().toLowerCase(java.util.Locale.ROOT));
-        // 四个开关按「null 即开」回发，与 ConfigStore 的读法一致
+        // 五个开关按「null 即开」回发，与 ConfigStore 的读法一致
         out.put("alertAbnormal", entity.getAlertAbnormal() == null || entity.getAlertAbnormal() != 0);
         out.put("alertStandby", entity.getAlertStandby() == null || entity.getAlertStandby() != 0);
         out.put("alertDutyEnd", entity.getAlertDutyEnd() == null || entity.getAlertDutyEnd() != 0);
         // 第四类：重点关注（V19）。它每天不一定发生，所以文案里没有「每天一次」那种说法
         out.put("alertHotJob", entity.getAlertHotJob() == null || entity.getAlertHotJob() != 0);
+        // 第五类：面试邀约（ADR-0021）。默认开，关掉之后只剩运行日志里的一行说明
+        out.put("alertInterview", entity.getAlertInterview() == null || entity.getAlertInterview() != 0);
         // 节流窗口只读：它是「防刷屏」的实现手段，用户要控制的是上面三个开关。
         // 但要回发给界面，否则提示文案里那句「5 分钟」在 yaml 改成别的值之后就是假话
         out.put("throttleWindowSeconds", notifySettings.throttleWindowSeconds());
@@ -366,6 +369,9 @@ public class ConfigController {
         }
         if (body.alertHotJob() != null) {
             entity.setAlertHotJob(body.alertHotJob() ? 1 : 0);
+        }
+        if (body.alertInterview() != null) {
+            entity.setAlertInterview(body.alertInterview() ? 1 : 0);
         }
         configStore.saveNotifyConfig(entity);
         return Map.of("ok", true, "configured", notifySettings.configured());

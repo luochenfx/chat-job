@@ -25,5 +25,7 @@ public class NotifyConfigEntity {
     private Integer alertDutyEnd;
     /** 重点关注：某段会话的岗位质量过了线。第四类，与前三类并列（V19） */
     private Integer alertHotJob;
+    /** 面试邀约：HR 提出面试约定，要不要去只能由本人决定（ADR-0021） */
+    private Integer alertInterview;
     private String updatedAt;
 }
