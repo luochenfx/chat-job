@@ -245,6 +245,9 @@ public class BrowserSession {
         }
         Page page = context.newPage();
         page.setDefaultTimeout(props.browser().defaultTimeoutMs());
+        // 业务页创建时挂上 URL 变化记录。放在这里而不是各适配器里：所有页面都经 openPage 出来，
+        // 漏一处就会出现「那一跳没留痕」。常驻占位页在上面单独建，不走这条路径，也不该被记录。
+        UrlChangeTrace.attach(page, platform);
         return page;
     }
 

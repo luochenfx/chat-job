@@ -288,7 +288,8 @@ curl -s -X POST http://127.0.0.1:8080/api/runs/1/cancel
 | 任务停在 `STANDBY`（值守待命） | 正常行为：配额 / 评估上限 / 组合耗尽，或该平台未启用扫描，只中止扫描。值守照常巡检，配额被调高或跨自然日后自动回扫（未启用扫描的平台不回扫） |
 | 任务没进 `STANDBY` 就结束了，`terminal_reason` 是 `SCAN_DONE` | 正常行为：该平台未启用值守，扫完即收尾，不跨日回扫。要让它继续值守，打开值守开关后重新启动 |
 | `terminal_reason` 是 `WATCH_DISABLED` | 正常行为：运行中把值守关掉了，待命没有继续的理由，Run 自行结束（不是用户点的停止，所以不是 `CANCELLED`） |
-| 日志连续出现「第 N 张卡片没抓到详情，跳过」，浏览器标签停在 `zhipin.com/web/passport/zp/verify.html` | 平台侧触发了安全验证（「您的账号可能存在异常访问行为」）。程序不会自动过验证：在浏览器里人工完成验证后重新启动任务。这类中断表现为大面积跳过卡片，组合仍按「已跑完」收尾，只看结果状态会误判为正常结束 |
+| 日志连续出现「第 N 张卡片没抓到详情，跳过」，浏览器标签停在 `zhipin.com/web/passport/zp/verify.html` | 平台侧触发了安全验证（「您的账号可能存在异常访问行为」）。程序不会自动过验证：在浏览器里人工完成验证后重新启动任务。这类中断表现为大面积跳过卡片，组合仍按「已跑完」收尾，只看结果状态会误判为正常结束。想看页面是怎么跳过去的，在 `data/logs/chat-job.log` 里按 `UrlChangeTrace` 过滤，读 `URL 变化: <前地址> -> <后地址>` 那几行；带 `[安全验证]`/`[登录页]` 标记的就是落点 |
+| 账号被提示 IP 异常、要求验证后重新登录，想知道跳到哪一步 | 在 `data/logs/chat-job.log` 里按 `UrlChangeTrace` 过滤，看这段时间每个业务页的 `URL 变化` 行——它记下每次跳到哪个地址，验证页/登录页落点带标记。这份日志只观测、不判断原因；确认现场后仍需人工完成验证，程序不会自动过验证或重登 |
 | 某平台每次启动都报 `Protocol error (Network.setCacheDisabled): session closed` | **先查残留进程**，不要先怀疑装配：强杀浏览器后残留的 msedge 子进程会占住该 profile。按命令行过滤带 `browser-data\<平台>` 的 `msedge.exe` 并清理，再启动即恢复 |
 | 界面显示「可能已卡住」 | `staleAfterSeconds`（STANDBY 下 3 倍巡检间隔，默认 360 秒；终止态/无 Run 为 90 秒）内没有活动就提示。先看 `currentAction` 与 `data/logs/chat-job.log` 再判断是不是真无响应 |
 | 想看到值守任务去向 | 控制台「系统」页 → 未读任务面板（待处理/重试中/已放弃 + 手动重试，明细含平台列） |
@@ -347,6 +348,7 @@ cd console && npm run build
 | [`adr/0019-system-message-and-resume-once.md`](adr/0019-system-message-and-resume-once.md) | 系统消息不作为回复依据；卡片消息读出正文；简历同一会话只发一次（已实现，2026-11-06） |
 | [`adr/0020-work-location-accept-switch.md`](adr/0020-work-location-accept-switch.md) | 自动接受工作地点用平台开关而不是新增规则动作；Boss 已实现、智联留空实现（2026-11-09） |
 | [`adr/0021-interview-invite-alert.md`](adr/0021-interview-invite-alert.md) | 面试邀约作为第五类告警：识别到即停手、只通知本人，接受与否由人工处理；判据用关键词、按消息去重、不参与 5 分钟合并（已实现，2026-11-13） |
+| [`adr/0022-url-change-trace.md`](adr/0022-url-change-trace.md) | 平台验证/掉登录先留 URL 变化日志做排查方向，不先猜阈值调频率；只观测、只写应用日志（已实现，2026-11-23） |
 | [`ui/0001-reply-rules.html`](ui/0001-reply-rules.html) | 回复规则界面草案（静态草案，不随代码更新） |
 | [`ui/0002-parallel-console.md`](ui/0002-parallel-console.md) | 多平台控制台界面规格（方案 B）：概览并排、其余页面切换、接口契约与实施顺序 |
 
