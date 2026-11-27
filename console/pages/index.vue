@@ -12,6 +12,12 @@
           :title="startAllTitle"
           @click="startAll"
         >全部启动</button>
+        <button
+          class="btn danger"
+          :disabled="busy || actionBusy || !stoppable.length"
+          :title="stopAllTitle"
+          @click="stopAll"
+        >全部停止</button>
         <button class="btn" :disabled="busy || actionBusy" @click="refresh">刷新</button>
       </div>
     </div>
@@ -325,10 +331,58 @@ async function startAll() {
   show(`${prefix}${failed.join('、')} 未启动`, true)
 }
 
+/**
+ * 「全部停止」等价于依次点击卡片上的停止类按钮：只挑显示「停止 …」或「取消等待」的卡。
+ * 已暂停的卡显示的是「继续」，不在这里结束 —— 那会绕过本人的暂停意图。
+ */
+const stoppable = computed<any[]>(() => cards.value.filter((c) => {
+  const action = actionOf(c)
+  return action.kind === 'cancel' && !action.disabled
+}))
+const stopAllTitle = computed(() => stoppable.value.length
+  ? `停止 ${stoppable.value.length} 个平台的当前任务`
+  : '没有需要停止的平台')
+
+async function stopOne(c: any): Promise<{ label: string; hint: string; error?: string }> {
+  const hint = viewOf(c).kind === 'waiting' ? '取消等待' : '停止'
+  try {
+    await call(`/runs/${c.run.id}/cancel`, { method: 'POST' })
+    return { label: c.label, hint }
+  } catch (error) {
+    return { label: c.label, hint, error: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+async function stopAll() {
+  if (busy.value || actionBusy.value || !stoppable.value.length) return
+  const targets = stoppable.value.slice()
+  // 一次确认列出全部平台：停止会结束值守期，容易点错的不是按钮本身，而是「停了哪几个」
+  const names = targets.map((c) => `${viewOf(c).kind === 'waiting' ? '取消等待' : '停止'} ${c.label}`)
+  if (!confirm(`${names.join('、')}？运行记录会保留，这一轮将结束。`)) return
+  const sentStop: string[] = []
+  const sentCancel: string[] = []
+  const failed: string[] = []
+  const ok = await attempt(async () => {
+    for (const c of targets) {
+      const result = await stopOne(c)
+      if (result.error) failed.push(`${result.label}（${result.error}）`)
+      else if (result.hint === '取消等待') sentCancel.push(result.label)
+      else sentStop.push(result.label)
+    }
+    await refresh()
+  }, { busy: actionBusy })
+  if (!ok) return
+  const parts: string[] = []
+  if (sentStop.length) parts.push(`已发送停止指令：${sentStop.join('、')}`)
+  if (sentCancel.length) parts.push(`已发送取消等待指令：${sentCancel.join('、')}`)
+  if (failed.length) parts.push(`${failed.join('、')} 未发送`)
+  show(parts.join('；'), failed.length > 0)
+}
+
 </script>
 
 <style scoped>
-/* 页头右侧两个动作：主操作在左、刷新在右，不随标题一起收缩 */
+/* 页头右侧三个动作：批量启停在前、刷新在后，不随标题一起收缩 */
 .head-actions {
   display: flex;
   gap: 8px;
