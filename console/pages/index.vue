@@ -5,7 +5,15 @@
         <h1>概览</h1>
         <p>今天的投递进度。每个平台一张卡片</p>
       </div>
-      <button class="btn" :disabled="busy || actionBusy" @click="refresh">刷新</button>
+      <div class="head-actions">
+        <button
+          class="btn primary"
+          :disabled="busy || actionBusy || !startable.length"
+          :title="startAllTitle"
+          @click="startAll"
+        >全部启动</button>
+        <button class="btn" :disabled="busy || actionBusy" @click="refresh">刷新</button>
+      </div>
     </div>
 
     <!--
@@ -270,9 +278,63 @@ async function runAction(c: any) {
   }, { busy: actionBusy })
 }
 
+/**
+ * 「全部启动」等价于依次点击每张卡的「启动」：只挑当前能启动的卡，判据直接复用 actionOf，
+ * 因此停用、浏览器驱动不可用、已有活跃值守期的平台都不会被选中。
+ * 顺序与卡片一致，一次请求一个平台，不并发 —— 和人工一张一张点走同一条路径。
+ */
+const startable = computed<any[]>(() => cards.value.filter((c) => {
+  const action = actionOf(c)
+  return action.kind === 'start' && !action.disabled
+}))
+const startAllTitle = computed(() => startable.value.length
+  ? `依次启动 ${startable.value.length} 个平台的任务`
+  : '没有需要启动的平台')
+
+/** 单个平台的失败留到汇总里说明，不在这里弹提示：toast 同时只有一条 */
+async function startOne(c: any): Promise<{ label: string; error?: string }> {
+  try {
+    await call('/runs', { method: 'POST', query: { platform: c.platform }, body: { mode: 'NORMAL' } })
+    return { label: c.label }
+  } catch (error) {
+    return { label: c.label, error: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+async function startAll() {
+  // 按钮已按同一判据禁用；这里再挡一次，防止轮询间隙里状态已经变了
+  if (busy.value || actionBusy.value || !startable.value.length) return
+  // 固定这一次的 targets：请求期间轮询会刷新 cards，不能让半途变化的列表影响本轮
+  const targets = startable.value.slice()
+  const started: string[] = []
+  const failed: string[] = []
+  const ok = await attempt(async () => {
+    for (const c of targets) {
+      const result = await startOne(c)
+      if (result.error) failed.push(`${result.label}（${result.error}）`)
+      else started.push(result.label)
+    }
+    await refresh()
+  }, { busy: actionBusy })
+  if (!ok) return
+  if (!failed.length) {
+    show(`已启动 ${started.length} 个平台`)
+    return
+  }
+  const prefix = started.length ? `已启动 ${started.length} 个平台；` : ''
+  show(`${prefix}${failed.join('、')} 未启动`, true)
+}
+
 </script>
 
 <style scoped>
+/* 页头右侧两个动作：主操作在左、刷新在右，不随标题一起收缩 */
+.head-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
 /* ---------------------------------------------------------------- 全局条 */
 
 .gbar {
