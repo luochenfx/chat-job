@@ -11,7 +11,7 @@
         <p class="hist-sub">柱高 = 查看的岗位；深色 = 主动投递，浅色 = 查看后未投递</p>
       </div>
       <div class="hist-tools">
-        <select v-model="window" class="hist-select" aria-label="历史窗口">
+        <select v-model="windowSize" class="hist-select" aria-label="历史窗口">
           <option value="7">近 7 天</option>
           <option value="30">近 30 天</option>
           <option value="90">近 90 天</option>
@@ -31,7 +31,8 @@
         :aria-pressed="!hidden[s.platform]"
         @click="toggle(s.platform)"
       >
-        <i class="hist-swatch" :style="{ background: ACCENT[s.platform] || ACCENT._default }"></i>
+        <span class="hist-swatch hist-swatch-delivered" :class="s.platform"></span>
+        <span class="hist-swatch hist-swatch-pending" :class="s.platform"></span>
         {{ s.label }}
       </button>
     </div>
@@ -45,40 +46,52 @@
         role="img"
         :aria-label="`每日主动投递与未投递的堆叠柱形图，共 ${days.length} 天`"
       >
-        <!-- 刻度只画最必要的两根横线：这张图要回答「谁高谁低」，不是查精确值 -->
-        <line class="hist-grid" :x1="LEFT" :x2="LEFT + plotWidth" :y1="yOf(maxValue)" :y2="yOf(maxValue)" />
-        <line class="hist-base" :x1="LEFT" :x2="LEFT + plotWidth" :y1="BASE" :y2="BASE" />
-        <text class="hist-axis" :x="LEFT - 6" :y="yOf(maxValue) + 3" text-anchor="end">{{ maxValue }}</text>
-        <text class="hist-axis" :x="LEFT - 6" :y="BASE + 3" text-anchor="end">0</text>
+        <!-- 四条刻度线：没有中间参照时，一眼看不出一根柱是 30 还是 120 -->
+        <line
+          v-for="t in ticks"
+          :key="t"
+          class="hist-grid"
+          :class="{ 'hist-base': t === 0 }"
+          :x1="LEFT"
+          :x2="LEFT + plotWidth"
+          :y1="yOf(t)"
+          :y2="yOf(t)"
+        />
+        <text
+          v-for="t in ticks"
+          :key="`label-${t}`"
+          class="hist-axis"
+          :x="LEFT - 6"
+          :y="yOf(t) + 3"
+          text-anchor="end"
+        >{{ t }}</text>
 
         <g v-for="(day, i) in days" :key="day.day">
           <g v-for="(s, si) in series" :key="s.platform">
             <template v-if="!hidden[s.platform] && pointAt(s, day.day)">
               <rect
-                class="hist-bar"
-                :class="{ 'hist-bar-last': day.offset === 0 }"
+                class="hist-bar hist-bar-pending"
+                :class="[s.platform, { 'hist-bar-last': day.offset === 0 }]"
                 :x="xOf(i, si)"
-                :y="yOf(pending(pointAt(s, day.day)!))"
+                :y="yOf(pointAt(s, day.day)!.evaluated)"
                 :width="BAR"
-                :height="barHeight(pending(pointAt(s, day.day)!))"
-                :fill="shade(ACCENT[s.platform] || ACCENT._default)"
+                :height="barHeight(pointAt(s, day.day)!.evaluated)"
               >
                 <title>{{ tip(s, day, pointAt(s, day.day)!) }}</title>
               </rect>
               <rect
-                class="hist-bar"
-                :class="{ 'hist-bar-last': day.offset === 0 }"
+                class="hist-bar hist-bar-delivered"
+                :class="[s.platform, { 'hist-bar-last': day.offset === 0 }]"
                 :x="xOf(i, si)"
                 :y="yOf(pointAt(s, day.day)!.delivered)"
                 :width="BAR"
                 :height="barHeight(pointAt(s, day.day)!.delivered)"
-                :fill="ACCENT[s.platform] || ACCENT._default"
               >
                 <title>{{ tip(s, day, pointAt(s, day.day)!) }}</title>
               </rect>
             </template>
           </g>
-          <!-- 日期标在槽中线上；90 天时每 7 天一个标，避免挤成一片 -->
+          <!-- 日期标在槽中线上；90 天 / 全部时每 5 天一个标，避免挤成一片 -->
           <text
             v-if="day.offset === 0 || day.offset % labelEvery === 0"
             class="hist-day"
@@ -147,19 +160,19 @@ const days = computed<DaySlot[]>(() => {
     .sort((a, b) => a.day.localeCompare(b.day))
 })
 
-const labelEvery = computed(() => windowSize.value === '90' || windowSize.value === 'all' ? 7 : 1)
+const labelEvery = computed(() => windowSize.value === '90' || windowSize.value === 'all' ? 5 : 1)
 
 function pointAt(s: PlatformSeries, day: string): CounterPoint | undefined {
   return s.points.find((p) => p.day === day)
 }
 
-const HEIGHT = 148
-const LEFT = 34
-const RIGHT = 8
-const TOP = 10
-const BASE = HEIGHT - 24
-const BAR = 9
-const SLOT = 24
+const HEIGHT = 168
+const LEFT = 40
+const RIGHT = 12
+const TOP = 12
+const BASE = HEIGHT - 30
+const BAR = 16
+const SLOT = 38
 const plotWidth = computed(() => Math.max(1, days.value.length * SLOT))
 const width = computed(() => LEFT + plotWidth.value + RIGHT)
 
@@ -167,6 +180,14 @@ const maxValue = computed(() => {
   const values = days.value.flatMap((d) =>
     series.value.filter((s) => !hidden[s.platform]).map((s) => pointAt(s, d.day)?.evaluated || 0))
   return Math.max(1, ...values)
+})
+
+/** 刻度取 max 的四等分：刻度线落在能读的整数上，不必写精确值 */
+const ticks = computed(() => {
+  const step = Math.max(1, Math.ceil(maxValue.value / 4))
+  const out: number[] = []
+  for (let v = 0; v <= maxValue.value; v += step) out.push(v)
+  return out
 })
 
 function yOf(value: number) {
@@ -182,18 +203,7 @@ function pending(p: CounterPoint) {
 }
 
 function xOf(dayIndex: number, platformIndex: number) {
-  return LEFT + dayIndex * SLOT + platformIndex * (BAR + 2)
-}
-
-/** 深色 = 主动投递，浅色 = 未投递；平台靠柱位置与图例色块区分，不靠第二种色相 */
-const ACCENT: Record<string, string> = {
-  boss: '#8a5a2b',
-  zhaopin: '#3d7a57',
-  _default: '#6b5b8a'
-}
-
-function shade(hex: string) {
-  return hex + '55'
+  return LEFT + dayIndex * SLOT + platformIndex * (BAR + 4)
 }
 
 function tip(s: PlatformSeries, d: DaySlot, p: CounterPoint) {
@@ -248,68 +258,120 @@ function tip(s: PlatformSeries, d: DaySlot, p: CounterPoint) {
 
 .hist-legend {
   display: flex;
-  gap: 14px;
-  margin-top: 10px;
+  gap: 18px;
+  margin-top: 12px;
 }
 
 .hist-legend-item {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  border: 0;
-  background: none;
-  padding: 0;
+  gap: 5px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  padding: 3px 10px;
   font: inherit;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--ink-2);
   cursor: pointer;
 }
 
+.hist-legend-item:hover {
+  border-color: var(--line-strong);
+}
+
 .hist-legend-item.off {
   color: var(--muted);
-  text-decoration: line-through;
+  background: var(--surface-2);
+}
+
+.hist-legend-item.off .hist-swatch {
+  opacity: 0.3;
 }
 
 .hist-swatch {
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
   border-radius: 2px;
 }
 
+/* 图例里两个小方块合起来就是一根柱：深色主动投递压在浅色未投递上。
+   平台靠色相区分（棕 / 绿），段靠深浅区分——四种组合各自有明确身份 */
+.hist-swatch-delivered.boss {
+  background: #8a5a2b;
+}
+
+.hist-swatch-pending.boss {
+  background: #ddc8ae;
+}
+
+.hist-swatch-delivered.zhaopin {
+  background: #3d7a57;
+}
+
+.hist-swatch-pending.zhaopin {
+  background: #bcd4c4;
+}
+
 .hist-scroll {
-  margin-top: 8px;
+  margin-top: 10px;
   overflow-x: auto;
   overflow-y: hidden;
+  padding-bottom: 4px;
 }
 
 .hist-svg {
   display: block;
 }
 
-.hist-grid,
-.hist-base {
+.hist-grid {
   stroke: var(--line);
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
 }
 
-.hist-base {
+.hist-grid.hist-base {
   stroke: var(--line-strong);
 }
 
 .hist-axis,
 .hist-day {
   fill: var(--muted);
-  font-size: 9px;
+  font-size: 10px;
 }
 
 .hist-bar {
   stroke: none;
 }
 
+/* 未投递用实色而非透明度：原来 55% 透明叠在米色底上，浅到几乎看不见 */
+.hist-bar-pending {
+  stroke-width: 0.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.hist-bar-pending.boss {
+  fill: #ddc8ae;
+  stroke: #c9b193;
+}
+
+.hist-bar-pending.zhaopin {
+  fill: #bcd4c4;
+  stroke: #a5c2af;
+}
+
+/* 主动投递压在上方段的前面，深色不透明，任何比例都看得见 */
+.hist-bar-delivered.boss {
+  fill: #8a5a2b;
+}
+
+.hist-bar-delivered.zhaopin {
+  fill: #3d7a57;
+}
+
 .hist-bar-last {
   stroke: var(--ink-2);
-  stroke-width: 0.5;
+  stroke-width: 0.75;
   vector-effect: non-scaling-stroke;
 }
 

@@ -69,11 +69,16 @@ class HistoryBarsSingleSiteTest {
 
         assertThat(component)
                 .as("柱宽与槽宽是固定值，窗口变长只让 svg 变宽")
-                .contains("const BAR = 9", "const SLOT = 24",
+                .contains("const BAR = ", "const SLOT = ",
                         "const width = computed(() => LEFT + plotWidth.value + RIGHT)")
                 .as("容器必须能横向滚动，且不能用 viewBox 缩放")
                 .contains("overflow-x: auto")
                 .doesNotContain("viewBox=", "preserveAspectRatio=");
+        assertThat(component)
+                .as("未投递段用实色填充，不能用同色透明度——叠在米色底上会浅到看不见")
+                .contains(".hist-bar-pending.boss", ".hist-bar-pending.zhaopin",
+                        ".hist-bar-delivered.boss", ".hist-bar-delivered.zhaopin")
+                .doesNotContain("'55'");
     }
 
     @Test
