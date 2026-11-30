@@ -322,6 +322,26 @@ public class SystemController {
         return out;
     }
 
+    /**
+     * 概览页历史柱形图的数据：一次给全部平台的全量日计数。
+     *
+     * <p>不挂进 {@link #overview()}：那边 5 秒轮询一次，历史图的数据量随天数增长，
+     * 每 5 秒重拉一份全量没有意义；这一页的 7 / 30 / 90 / 全部只是客户端截取同一份点。
+     * 也不接 platform 参数：图里两个平台并排，本来就要一次取全（ADR-0023）。
+     */
+    @GetMapping("/history")
+    public Map<String, Object> history() {
+        List<Map<String, Object>> out = new ArrayList<>(adapters.platforms().size());
+        for (String platform : adapters.platforms()) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("platform", platform);
+            row.put("label", PlatformInfo.of(platform).label());
+            row.put("points", runStore.counterFullSeries(platform));
+            out.add(row);
+        }
+        return Map.of("platforms", out);
+    }
+
     private Map<String, Object> descriptor(PlatformInfo.Info info) {
         PlatformConfigEntity cfg = configStore.peekPlatformConfig(info.platform());
         Map<String, Object> out = new LinkedHashMap<>();

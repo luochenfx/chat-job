@@ -359,6 +359,39 @@ public class RunStore {
                 .stream().filter(Objects::nonNull).toList();
     }
 
+    /**
+     * 概览页历史柱形图用的全量序列：从该平台第一条记录到今天，按日期升序。
+     *
+     * <p>与 {@link #counterSeries(String)} 的差别只有区间：7 日迷你折线固定看最近一周，
+     * 这张图要能一路看到最早的记录，窗口由前端按 7 / 30 / 90 / 全部截取。后端一次下发全量，
+     * 切换窗口不再请求接口 —— 柱形图的数据不参与概览卡每 5 秒的刷新。
+     *
+     * <p>缺行仍然不补 0、未来的行仍然排除、日期解析失败的行仍然跳过；三条口径与
+     * {@link #counterSeries(String)} 一致（ADR-0023）。
+     */
+    public List<CounterPoint> counterFullSeries(String platform) {
+        String todayText = time.today();
+        LocalDate today = LocalDate.parse(todayText);
+        return jdbc.query("""
+                SELECT day, delivered, evaluated FROM daily_counter
+                 WHERE platform = ? AND day <= ?
+                 ORDER BY day
+                """,
+                (rs, rowNum) -> {
+                    String day = rs.getString("day");
+                    try {
+                        return new CounterPoint(day,
+                                (int) (today.toEpochDay() - LocalDate.parse(day).toEpochDay()),
+                                rs.getInt("delivered"), rs.getInt("evaluated"));
+                    } catch (DateTimeParseException e) {
+                        log.warn("daily_counter 有一行的日期读不出来，已跳过：platform={} day={}", platform, day);
+                        return null;
+                    }
+                },
+                platform, todayText)
+                .stream().filter(Objects::nonNull).toList();
+    }
+
     public DailyCounterEntity counter(String platform) {
         DailyCounterEntity existing = dailyCounterMapper.selectOne(
                 Wrappers.<DailyCounterEntity>lambdaQuery()
