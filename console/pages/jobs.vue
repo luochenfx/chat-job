@@ -28,7 +28,10 @@
 
     <div class="card">
       <div v-if="!filtered.length" class="empty">还没有岗位记录</div>
-      <table v-else>
+      <!-- 岗位一次取 200 条，整页铺开会把黑名单推到很下面。列表改在卡片内滚动，
+           高度留出页面头与黑名单卡片的位置，让名单通常留在首屏 -->
+      <div v-else class="job-scroll" tabindex="0" aria-label="岗位列表">
+      <table>
         <thead>
           <tr>
             <th>岗位 / 公司</th>
@@ -94,6 +97,7 @@
           </tr>
         </tbody>
       </table>
+      </div>
     </div>
 
     <div class="card">
@@ -192,6 +196,23 @@ async function removeBlacklist(item: any) {
 </script>
 
 <style scoped>
+/* 列表高度按视口留白算：岗位少时不留空块，岗位多时黑名单仍在首屏附近 */
+.job-scroll {
+  max-height: 52vh;
+  overflow: auto;
+}
+
+/* 表头跟着滚，滚到中段仍能对上列名。border-collapse 下普通边框会随行滚走，
+   改用内阴影画那条分隔线 */
+.job-scroll th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+  border-bottom: 0;
+  box-shadow: inset 0 -1px 0 var(--line);
+}
+
 /* 两行时间共用一个列宽：标签定宽，后面的值才能对齐着扫 */
 .when {
   font-variant-numeric: tabular-nums;
