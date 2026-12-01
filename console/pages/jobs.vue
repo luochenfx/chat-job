@@ -42,7 +42,9 @@
                  隔一列再放会让人把「扫到」读成「状态发生的时刻」 -->
             <th style="width: 120px">时间</th>
             <th>判断结果 / 失败原因</th>
-            <th style="width: 130px"></th>
+            <!-- 三颗按钮同时出现时（重新投递 + 拉黑 + 屏蔽岗位）约 222px：
+                 按钮是 nowrap 且不收缩，列宽给少了文字会直接溢出边框 -->
+            <th style="width: 230px"></th>
           </tr>
         </thead>
         <tbody>
@@ -91,6 +93,13 @@
                   @click="blacklistCompany(job)"
                 >
                   拉黑
+                </button>
+                <button
+                  class="btn sm"
+                  title="按岗位名加入硬黑名单，两个平台共用；名字包含这段文本的岗位都不会再被投递"
+                  @click="blacklistJob(job)"
+                >
+                  屏蔽岗位
                 </button>
               </div>
             </td>
@@ -172,11 +181,17 @@ function blacklistCompany(job: any) {
   addKeyword('company', job.companyName)
 }
 
-async function addKeyword(kind: string, keyword: string) {
+// 岗位写 kind=job：匹配按岗位名子串，两平台共用。已落库的这一行不会消失，
+// 只在下次扫描时命中即跳过，所以提示要说清生效时点
+function blacklistJob(job: any) {
+  addKeyword('job', job.jobName, '已屏蔽岗位名，下次扫描起不再投递')
+}
+
+async function addKeyword(kind: string, keyword: string, message?: string) {
   if (!keyword || !keyword.trim()) return
   await attempt(async () => {
     await call('/blacklist', { method: 'POST', body: { kind, keyword: keyword.trim() } })
-    show(`已加入黑名单：${keyword}`)
+    show(message || `已加入黑名单：${keyword}`)
     await refresh()
   })
 }
